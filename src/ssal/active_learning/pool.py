@@ -18,14 +18,10 @@ class ActiveLearningPool:
             raise ValueError("dataset_size must be greater than zero.")
 
         if initial_labeled_size <= 0:
-            raise ValueError(
-                "initial_labeled_size must be greater than zero."
-            )
+            raise ValueError("initial_labeled_size must be greater than zero.")
 
         if initial_labeled_size >= dataset_size:
-            raise ValueError(
-                "initial_labeled_size must be smaller than dataset_size."
-            )
+            raise ValueError("initial_labeled_size must be smaller than dataset_size.")
 
         self.dataset_size = dataset_size
 
@@ -76,26 +72,18 @@ class ActiveLearningPool:
         selected_indices = np.asarray(indices, dtype=int)
 
         if selected_indices.ndim != 1:
-            raise ValueError(
-                "indices must be a one-dimensional sequence."
-            )
+            raise ValueError("indices must be a one-dimensional sequence.")
 
         if len(selected_indices) == 0:
-            raise ValueError(
-                "indices must contain at least one sample."
-            )
+            raise ValueError("indices must contain at least one sample.")
 
         if len(np.unique(selected_indices)) != len(selected_indices):
-            raise ValueError(
-                "indices must not contain duplicates."
-            )
+            raise ValueError("indices must not contain duplicates.")
 
         if np.any(selected_indices < 0) or np.any(
             selected_indices >= self.dataset_size
         ):
-            raise ValueError(
-                "indices contain values outside the dataset range."
-            )
+            raise ValueError("indices contain values outside the dataset range.")
 
         is_unlabeled = np.isin(
             selected_indices,
@@ -103,9 +91,7 @@ class ActiveLearningPool:
         )
 
         if not np.all(is_unlabeled):
-            raise ValueError(
-                "all selected indices must belong to the unlabeled pool."
-            )
+            raise ValueError("all selected indices must belong to the unlabeled pool.")
 
         self._labeled_indices = np.sort(
             np.concatenate(

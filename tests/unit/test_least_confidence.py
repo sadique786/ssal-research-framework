@@ -19,14 +19,16 @@ class FixedLogitModel(nn.Module):
         self.anchor = nn.Parameter(torch.zeros(()))
         self.register_buffer(
             "logits",
-            torch.tensor([
-                [8.0, 0.0],
-                [1.0, 0.9],
-                [0.0, 8.0],
-                [1.0, 1.0],
-                [5.0, 0.0],
-                [0.5, 0.4],
-            ]),
+            torch.tensor(
+                [
+                    [8.0, 0.0],
+                    [1.0, 0.9],
+                    [0.0, 8.0],
+                    [1.0, 1.0],
+                    [5.0, 0.0],
+                    [0.5, 0.4],
+                ]
+            ),
         )
 
     def forward(self, x):
@@ -89,7 +91,10 @@ def test_least_confidence_rejects_invalid_query_size():
 
     with pytest.raises(ValueError, match="greater than zero"):
         LeastConfidenceStrategy().query(
-            pool, 0, dataset=dataset, model=model,
+            pool,
+            0,
+            dataset=dataset,
+            model=model,
             device=torch.device("cpu"),
         )
 

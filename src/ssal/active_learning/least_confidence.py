@@ -31,9 +31,7 @@ class LeastConfidenceStrategy(BaseQueryStrategy):
                 "query_size cannot exceed the number of unlabeled samples."
             )
         if dataset is None or model is None or device is None:
-            raise ValueError(
-                "Least confidence requires dataset, model, and device."
-            )
+            raise ValueError("Least confidence requires dataset, model, and device.")
         if len(dataset) != pool.dataset_size:
             raise ValueError("Dataset size must match the active learning pool.")
         if batch_size <= 0:

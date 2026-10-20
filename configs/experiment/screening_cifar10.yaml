@@ -1,0 +1,14 @@
+# @package _global_
+
+experiment:
+  name: screening_cifar10
+
+  training:
+    epochs: 50
+    learning_rate: 0.001
+
+active_learning:
+  initial_labeled_size: 500
+  query_size: 100
+  num_rounds: 3
+  seed: 42

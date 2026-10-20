@@ -14,14 +14,11 @@ class ResNet18Classifier(BaseModel):
         self,
         num_classes: int = 10,
         pretrained: bool = False,
+        enable_rotation_head: bool = False,
     ) -> None:
         super().__init__(num_classes=num_classes)
 
-        weights = (
-            ResNet18_Weights.DEFAULT
-            if pretrained
-            else None
-        )
+        weights = ResNet18_Weights.DEFAULT if pretrained else None
 
         self.model = resnet18(weights=weights)
 
@@ -39,6 +36,15 @@ class ResNet18Classifier(BaseModel):
         self.model.fc = nn.Linear(
             in_features=self.model.fc.in_features,
             out_features=num_classes,
+        )
+
+        self.rotation_head = (
+            nn.Linear(
+                in_features=self.model.fc.in_features,
+                out_features=4,
+            )
+            if enable_rotation_head
+            else None
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -61,3 +67,13 @@ class ResNet18Classifier(BaseModel):
         x = self.model.avgpool(x)
 
         return torch.flatten(x, 1)
+
+    def forward_rotation(self, x: torch.Tensor) -> torch.Tensor:
+        """Predict the quarter-turn rotation class for each image."""
+        if self.rotation_head is None:
+            raise RuntimeError(
+                "Rotation head is disabled. "
+                "Construct the model with enable_rotation_head=True."
+            )
+
+        return self.rotation_head(self.extract_features(x))

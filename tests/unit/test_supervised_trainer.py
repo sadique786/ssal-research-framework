@@ -72,6 +72,8 @@ def test_evaluate_returns_metrics() -> None:
 
     assert "loss" in metrics
     assert "accuracy" in metrics
+    assert "macro_f1" in metrics
+    assert "balanced_accuracy" in metrics
 
     assert metrics["loss"] >= 0.0
     assert 0.0 <= metrics["accuracy"] <= 1.0
@@ -83,15 +85,12 @@ def test_training_updates_parameters() -> None:
     loader = create_test_loader()
 
     parameters_before = [
-        parameter.detach().clone()
-        for parameter in trainer.model.parameters()
+        parameter.detach().clone() for parameter in trainer.model.parameters()
     ]
 
     trainer.train_epoch(loader)
 
-    parameters_after = list(
-        trainer.model.parameters()
-    )
+    parameters_after = list(trainer.model.parameters())
 
     changed = any(
         not torch.equal(before, after)

@@ -23,7 +23,6 @@ class FakeCIFAR10:
         return torch.zeros(3, 32, 32), index % 10
 
 
-
 def test_cifar10_datasets() -> None:
     with patch("ssal.data.cifar10.CIFAR10", FakeCIFAR10):
         data = CIFAR10DataModule(root=Path("data/cifar10"), download=False)
@@ -51,12 +50,16 @@ def test_cifar10_acquisition_dataset_uses_deterministic_transform() -> None:
 
     root = Path("data/cifar10")
     FakeCIFAR10.instances.clear()
-    with patch("ssal.data.cifar10.CIFAR10", FakeCIFAR10), patch(
-        "ssal.data.cifar10.get_cifar10_train_transform",
-        return_value="train-transform",
-    ), patch(
-        "ssal.data.cifar10.get_cifar10_test_transform",
-        return_value="deterministic-transform",
+    with (
+        patch("ssal.data.cifar10.CIFAR10", FakeCIFAR10),
+        patch(
+            "ssal.data.cifar10.get_cifar10_train_transform",
+            return_value="train-transform",
+        ),
+        patch(
+            "ssal.data.cifar10.get_cifar10_test_transform",
+            return_value="deterministic-transform",
+        ),
     ):
         data = CIFAR10DataModule(root=root, download=False)
         data.train_dataset()

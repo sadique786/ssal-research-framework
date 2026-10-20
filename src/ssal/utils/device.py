@@ -31,6 +31,5 @@ def get_device(device_name: str = "auto") -> torch.device:
         return torch.device("cpu")
 
     raise ValueError(
-        f"Unsupported device: {device_name}. "
-        "Expected one of: auto, cpu, cuda, mps."
+        f"Unsupported device: {device_name}. Expected one of: auto, cpu, cuda, mps."
     )

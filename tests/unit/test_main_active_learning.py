@@ -7,7 +7,17 @@ import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader, TensorDataset
 
-from ssal.active_learning import LeastConfidenceStrategy, RandomSamplingStrategy
+from ssal.active_learning import (
+    BADGEStrategy,
+    CoreSetStrategy,
+    DensityStrategy,
+    EntropyStrategy,
+    HybridStrategy,
+    KMeansStrategy,
+    LeastConfidenceStrategy,
+    MarginStrategy,
+    RandomSamplingStrategy,
+)
 from ssal.experiments import ExperimentLogger
 from ssal.main import run_active_learning
 
@@ -62,6 +72,13 @@ def create_dataset() -> TensorDataset:
     [
         ("random", RandomSamplingStrategy),
         ("least_confidence", LeastConfidenceStrategy),
+        ("entropy", EntropyStrategy),
+        ("margin", MarginStrategy),
+        ("kmeans", KMeansStrategy),
+        ("density", DensityStrategy),
+        ("core_set", CoreSetStrategy),
+        ("badge", BADGEStrategy),
+        ("hybrid", HybridStrategy),
     ],
 )
 def test_run_active_learning_executes_configured_rounds(
@@ -76,13 +93,12 @@ def test_run_active_learning_executes_configured_rounds(
         run_dir=tmp_path,
     )
 
-    with patch("ssal.main.CIFAR10DataModule") as data_cls, patch(
-        "ssal.main.ResNet18Classifier"
-    ) as model_cls, patch(
-        "ssal.main.SupervisedTrainer"
-    ), patch(
-        "ssal.main.ActiveLearningExperiment"
-    ) as experiment_cls:
+    with (
+        patch("ssal.main.CIFAR10DataModule") as data_cls,
+        patch("ssal.main.ResNet18Classifier") as model_cls,
+        patch("ssal.main.SupervisedTrainer"),
+        patch("ssal.main.ActiveLearningExperiment") as experiment_cls,
+    ):
         data_cls.return_value.train_dataset.return_value = train_dataset
         data_cls.return_value.acquisition_dataset.return_value = acquisition_dataset
         data_cls.return_value.test_dataloader.return_value = DataLoader(

@@ -39,13 +39,7 @@ def test_experiment_run_creates_expected_directories(tmp_path) -> None:
 
     run.create()
 
-    assert run.run_dir == (
-        tmp_path
-        / "cifar10"
-        / "l0_cifar10"
-        / "random"
-        / "seed_42"
-    )
+    assert run.run_dir == (tmp_path / "cifar10" / "l0_cifar10" / "random" / "seed_42")
     assert run.run_dir.is_dir()
     assert run.checkpoint_dir.is_dir()
     assert run.log_dir.is_dir()

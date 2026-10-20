@@ -66,9 +66,7 @@ def test_random_sampling_contains_no_duplicates() -> None:
         query_size=50,
     )
 
-    assert len(
-        np.unique(selected_indices)
-    ) == len(selected_indices)
+    assert len(np.unique(selected_indices)) == len(selected_indices)
 
 
 def test_random_sampling_is_reproducible() -> None:

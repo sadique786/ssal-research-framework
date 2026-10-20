@@ -20,9 +20,7 @@ class ActiveLearningExperiment:
         acquisition_dataset: Dataset[Any] | None = None,
     ) -> None:
         if len(dataset) != pool.dataset_size:
-            raise ValueError(
-                "Dataset size must match the active learning pool size."
-            )
+            raise ValueError("Dataset size must match the active learning pool size.")
 
         if acquisition_dataset is None:
             acquisition_dataset = dataset
@@ -87,6 +85,8 @@ class ActiveLearningExperiment:
             "train_accuracy": train_metrics["accuracy"],
             "test_loss": test_metrics["loss"],
             "test_accuracy": test_metrics["accuracy"],
+            "test_macro_f1": test_metrics["macro_f1"],
+            "test_balanced_accuracy": test_metrics["balanced_accuracy"],
         }
 
         self.history.append(metrics)

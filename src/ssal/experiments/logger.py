@@ -17,6 +17,32 @@ class ExperimentLogger:
         )
 
         self.history: list[dict[str, Any]] = []
+        self.query_history: list[dict[str, Any]] = []
+
+    def log_query(
+        self,
+        round_index: int,
+        indices: list[int],
+        *,
+        labeled_before: int | None = None,
+        unlabeled_before: int | None = None,
+        labeled_after: int | None = None,
+        unlabeled_after: int | None = None,
+    ) -> None:
+        """Record original dataset indices selected after an AL round."""
+        record: dict[str, Any] = {
+            "round": round_index,
+            "indices": [int(index) for index in indices],
+        }
+        for name, value in {
+            "labeled_before": labeled_before,
+            "unlabeled_before": unlabeled_before,
+            "labeled_after": labeled_after,
+            "unlabeled_after": unlabeled_after,
+        }.items():
+            if value is not None:
+                record[name] = int(value)
+        self.query_history.append(record)
 
     def log_round(
         self,
@@ -98,7 +124,16 @@ class ExperimentLogger:
 
         return path
 
+    def save_query_history(self) -> Path:
+        """Save selected original dataset indices as machine-readable JSON."""
+        path = self.run_dir / "queries.json"
+        with path.open("w", encoding="utf-8") as file:
+            json.dump({"queries": self.query_history}, file, indent=2)
+            file.write("\n")
+        return path
+
     def save(self) -> None:
         """Persist all currently recorded metrics."""
         self.save_csv()
         self.save_history()
+        self.save_query_history()

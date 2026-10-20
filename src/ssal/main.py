@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from time import perf_counter
+
 import hydra
 import torch
 from omegaconf import DictConfig
@@ -7,6 +9,13 @@ from omegaconf import DictConfig
 from ssal.active_learning import (
     ActiveLearningExperiment,
     ActiveLearningPool,
+    BADGEStrategy,
+    CoreSetStrategy,
+    DensityStrategy,
+    EntropyStrategy,
+    HybridStrategy,
+    KMeansStrategy,
+    MarginStrategy,
     RandomSamplingStrategy,
 )
 from ssal.active_learning.least_confidence import LeastConfidenceStrategy
@@ -66,10 +75,24 @@ def run_active_learning(
         strategy = RandomSamplingStrategy(seed=cfg.active_learning.seed)
     elif strategy_name == "least_confidence":
         strategy = LeastConfidenceStrategy()
-    else:
-        raise ValueError(
-            f"Unsupported active-learning strategy: {strategy_name}"
+    elif strategy_name == "entropy":
+        strategy = EntropyStrategy()
+    elif strategy_name == "margin":
+        strategy = MarginStrategy()
+    elif strategy_name == "kmeans":
+        strategy = KMeansStrategy(seed=cfg.active_learning.seed)
+    elif strategy_name == "density":
+        strategy = DensityStrategy()
+    elif strategy_name == "core_set":
+        strategy = CoreSetStrategy()
+    elif strategy_name == "badge":
+        strategy = BADGEStrategy(seed=cfg.active_learning.seed)
+    elif strategy_name == "hybrid":
+        strategy = HybridStrategy(
+            entropy_weight=float(cfg.active_learning.get("entropy_weight", 0.5))
         )
+    else:
+        raise ValueError(f"Unsupported active-learning strategy: {strategy_name}")
 
     experiment = ActiveLearningExperiment(
         dataset=train_dataset,
@@ -83,28 +106,21 @@ def run_active_learning(
     batch_size = cfg.dataset.train.batch_size
     query_size = cfg.active_learning.query_size
 
-    print(
-        f"Initial labeled: {pool.num_labeled:,}"
-    )
-    print(
-        f"Initial unlabeled: {pool.num_unlabeled:,}"
-    )
+    print(f"Initial labeled: {pool.num_labeled:,}")
+    print(f"Initial unlabeled: {pool.num_unlabeled:,}")
 
     for round_index in range(1, num_rounds + 1):
+        round_start = perf_counter()
         metrics = experiment.run_round(
             trainer=trainer,
             test_loader=test_loader,
             epochs=epochs,
             batch_size=batch_size,
         )
-        
-        logger.log_round(
-            round_index=round_index,
-            metrics=metrics,
-            labeled_samples=pool.num_labeled,
-            unlabeled_samples=pool.num_unlabeled,
-        )
-        
+
+        evaluated_labeled = pool.num_labeled
+        evaluated_unlabeled = pool.num_unlabeled
+        query_runtime = 0.0
         print(
             f"Round [{round_index}/{num_rounds}] | "
             f"Train Loss: {metrics['train_loss']:.4f} | "
@@ -116,19 +132,38 @@ def run_active_learning(
         )
 
         if round_index < num_rounds:
+            query_start = perf_counter()
             selected = experiment.query(
                 query_size=query_size,
                 trainer=trainer,
                 batch_size=batch_size,
             )
+            query_runtime = perf_counter() - query_start
 
             experiment.update_pool(selected)
+            logger.log_query(
+                round_index,
+                selected,
+                labeled_before=evaluated_labeled,
+                unlabeled_before=evaluated_unlabeled,
+                labeled_after=pool.num_labeled,
+                unlabeled_after=pool.num_unlabeled,
+            )
 
             print(
                 f"After query | "
                 f"Labeled: {pool.num_labeled:,} | "
                 f"Unlabeled: {pool.num_unlabeled:,}"
             )
+
+        metrics["round_runtime_seconds"] = perf_counter() - round_start
+        metrics["acquisition_query_runtime_seconds"] = query_runtime
+        logger.log_round(
+            round_index=round_index,
+            metrics=metrics,
+            labeled_samples=evaluated_labeled,
+            unlabeled_samples=evaluated_unlabeled,
+        )
 
     return experiment
 
@@ -149,7 +184,7 @@ def main(cfg: DictConfig) -> None:
     run.save_metadata(
         device=str(device),
     )
-    
+
     logger = ExperimentLogger(
         run_dir=run.run_dir,
     )

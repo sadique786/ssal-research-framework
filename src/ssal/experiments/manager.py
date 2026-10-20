@@ -66,9 +66,7 @@ class ExperimentRun:
             "dataset": str(self.cfg.dataset.name),
             "model": str(self.cfg.model.name),
             "experiment": str(self.cfg.experiment.name),
-            "active_learning": str(
-                self.cfg.active_learning.name
-            ),
+            "active_learning": str(self.cfg.active_learning.name),
             "seed": int(self.cfg.seed),
             "device": device,
         }
