@@ -19,7 +19,7 @@ from ssal.active_learning import (
     RandomSamplingStrategy,
 )
 from ssal.active_learning.least_confidence import LeastConfidenceStrategy
-from ssal.data import CIFAR10DataModule
+from ssal.data import CIFAR10DataModule, CIFAR100DataModule
 from ssal.experiments import ExperimentLogger, ExperimentRun
 from ssal.models import ResNet18Classifier
 from ssal.training import SupervisedTrainer
@@ -36,13 +36,44 @@ def run_active_learning(
     if device is None:
         device = get_device(cfg.device)
 
-    data = CIFAR10DataModule(
-        root=cfg.dataset.root,
-        train_batch_size=cfg.dataset.train.batch_size,
-        test_batch_size=cfg.dataset.test.batch_size,
-        num_workers=cfg.dataset.train.num_workers,
-        download=True,
-    )
+    dataset_name = str(cfg.dataset.get("name", "cifar10")).lower()
+
+    data_module_kwargs = {
+        "root": cfg.dataset.root,
+        "train_batch_size": cfg.dataset.train.batch_size,
+        "test_batch_size": cfg.dataset.test.batch_size,
+        "num_workers": cfg.dataset.train.num_workers,
+    }
+
+    if dataset_name == "cifar10":
+        # Read from attached Kaggle Input/local dataset; never download.
+        data = CIFAR10DataModule(
+            **data_module_kwargs,
+            download=bool(cfg.dataset.get("download", False)),
+        )
+    elif dataset_name == "cifar100":
+        data = CIFAR100DataModule(
+            **data_module_kwargs,
+            download=bool(cfg.dataset.get("download", False)),
+        )
+    else:
+        raise ValueError(
+            f"Unsupported dataset: {dataset_name}. "
+            "Supported datasets: cifar10, cifar100."
+        )
+
+    configured_classes = cfg.dataset.get("num_classes")
+    model_classes = cfg.model.get("num_classes")
+
+    # Validate class counts when the configuration supplies both values.
+    # Minimal legacy unit-test configurations may omit dataset.num_classes.
+    if configured_classes is not None and model_classes is not None:
+        if int(model_classes) != int(configured_classes):
+            raise ValueError(
+                f"Dataset/model class-count mismatch: "
+                f"dataset.num_classes={configured_classes}, "
+                f"model.num_classes={model_classes}."
+            )
 
     train_dataset = data.train_dataset()
     acquisition_dataset = data.acquisition_dataset()

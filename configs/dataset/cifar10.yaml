@@ -3,6 +3,7 @@ name: cifar10
 root: ${oc.env:HOME}/datasets/CIFAR10
 
 num_classes: 10
+download: false
 
 train:
   batch_size: 128

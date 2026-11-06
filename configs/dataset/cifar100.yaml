@@ -1,0 +1,16 @@
+# CIFAR-100 dataset configuration
+name: cifar100
+
+# Local default. Override dataset.root in Kaggle.
+root: ${oc.env:HOME}/datasets/CIFAR100
+
+num_classes: 100
+download: false
+
+train:
+  batch_size: 128
+  num_workers: 0
+
+test:
+  batch_size: 256
+  num_workers: 0
