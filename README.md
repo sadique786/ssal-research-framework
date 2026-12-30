@@ -1,105 +1,130 @@
 # SSAL Research Framework
-**A Modular Framework for Self-Supervised Class-Balanced Active Learning**
 
-[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](#)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](#)
-[![Hydra](https://img.shields.io/badge/Config-Hydra-89b8cd.svg)](#)
-[![Ruff](https://img.shields.io/badge/Linter-Ruff-black.svg)](#)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#)
+A Python framework for CIFAR-10 supervised active-learning experiments and
+incremental research toward self-supervised, class-balanced active learning.
 
-## 📖 Overview
+> **Current scope:** the runnable pipeline provides a supervised ResNet-18
+> active-learning baseline with Random Sampling, Least Confidence, Entropy,
+> Margin, K-means representative sampling, Density, Core-Set, BADGE, and Hybrid
+> acquisition. The repository also contains a deterministic four-rotation
+> tensor helper and an optional ResNet-18 rotation head. Rotation SSL training,
+> UMF, and CReGS are not integrated yet. The implemented screening variants
+> should not be treated as a full reproduction of Wu et al. (2024).
 
-Deep Active Learning (DeepAL) drastically reduces the human annotation bottleneck by iteratively querying only the most informative samples for labeling. However, standard DeepAL pipelines suffer from a severe "cold-start" problem: the lack of early labeled data prevents the formation of stable feature representations, leading to suboptimal and noisy querying. 
+## Requirements
 
-This framework investigates the integration of **Self-Supervised Learning (SSL)** to mitigate this vulnerability by constructing robust latent spaces from unlabeled data prior to active sampling. It serves as a reproducible research platform to systematically evaluate how structurally diverse SSL paradigms interact with AL acquisition functions, specifically focusing on a novel **Uncertainty-Mastery Fusion (UMF)** metric and **Class-Rebalanced Group Sampling (CReGS)**.
+- Python `>=3.11,<3.12`
+- PyTorch and torchvision
+- CIFAR-10 files available locally for a real experiment
 
----
+## Setup
 
-## 🏗️ Core Architecture
-
-The framework is strictly **Active Learning-centric**, treating SSL as a pluggable representation learning component.
-
-```mermaid
-graph LR
-    classDef data fill:#e8f4f8,stroke:#2b6cb0,stroke-width:2px,color:#000;
-    classDef ssl fill:#fefcbf,stroke:#dd6b20,stroke-width:2px,color:#000;
-    classDef al fill:#ebf4ff,stroke:#4c51bf,stroke-width:2px,color:#000;
-    classDef eval fill:#fff5f5,stroke:#e53e3e,stroke-width:2px,color:#000;
-
-    %% Data Initialization
-    Data[(Raw Dataset)]:::data --> Pools[Initial Pools:<br/>e.g., 5k Labeled<br/>45k Unlabeled]:::data
-
-    %% SSL Path (Top)
-    Pools -->|Unlabeled Pool| SSL[SSL Pretraining:<br/>Rotation / SimCLR<br/>DeepCluster / MAE]:::ssl
-    SSL --> RN[Init ResNet-18<br/>Feature Space]:::ssl
-
-    %% Training & Active Learning Loop (Middle/Bottom)
-    Pools -->|Labeled Pool| Train[Supervised Training]:::al
-    RN --> Train
-    
-    Train --> Score[UMF Scoring:<br/>Uncertainty + Mastery]:::al
-    Score --> CReGS[CReGS:<br/>Class Balancing]:::al
-    CReGS --> Query[Oracle Queries<br/>Top Samples]:::al
-    Query --> Update[(Update Pools)]:::data
-    
-    %% The Loop
-    Update -->|Next AL Round| Train
-
-    %% Stopping
-    Update -.->|Budget Reached| Eval([Final Evaluation]):::eval
-```
-🔬 Scope and Supported Modules (Version 1.0)To maintain experimental fairness and rigorous benchmarking, this framework restricts its scope to meticulously tested components.  1. Supported DatasetsCIFAR-10 (Primary benchmark)  CIFAR-100  FashionMNIST  SVHN  STL-10 (Crucial for testing Out-of-Distribution / OOD robustness)  TinyImageNet  2. Self-Supervised Pretraining ParadigmsRotation Prediction (Predictive)  SimCLR (Contrastive)  DeepCluster (Clustering)  Masked Autoencoder / MAE (Generative)  3. Active Learning Query StrategiesRandom Sampling (Control Baseline)  Least Confidence (Uncertainty)  Entropy (Uncertainty)  CoreSet (Representative / Diversity)  BADGE (Information-Based)  Hybrid (Entropy + Diversity)  Uncertainty-Mastery Fusion (UMF) (Proposed)  UMF + CReGS (Proposed with Class Rebalancing)  🧪 Evaluation Methodology: 4-Level Ablation MatrixThe project isolates the contributions of representation learning versus sample acquisition logic using a strict 4-level ablation progression.  Code snippet
-```mermaid
-graph LR
-    classDef level fill:#f3f4f6,stroke:#4a5568,stroke-width:2px,color:#000;
-    classDef target fill:#faf5ff,stroke:#6b46c1,stroke-width:2px,color:#000;
-
-    L0[Level 0<br/>Supervised AL<br/>No Pretraining]:::level --> L1[Level 1<br/>SSL + Conventional AL]:::level
-    L1 --> L2[Level 2<br/>SSL + UMF<br/>No Class Balancing]:::level
-    L2 --> L3[Level 3<br/>Full Pipeline<br/>SSL + UMF + CReGS]:::target
-```
-🧮 Key Mechanisms: UMF & CReGSUncertainty-Mastery Fusion (UMF)To accurately quantify sample informativeness, the UMF metric avoids querying noisy outliers by fusing predictive uncertainty with structural density peak clustering. The sample information measurement $I_{umf}$ is computed as:
-  $$I_{umf}(x) = \mathbb{E}_{p \sim (f \circ \mathcal{M})(x)}[-\log p] \cdot (\gamma \cdot \delta)$$
-where $\gamma$ is the local feature density and $\delta$ is the minimum distance to a higher-density sample[cite: 5].Class-Rebalanced Group Sampling (CReGS)Standard uncertainty sampling inherently induces severe distributional skew[cite: 5]. CReGS counteracts this by partitioning unlabeled candidates into groups and enforcing an adaptive sampling quota $b_c$ for each class $c$[cite: 5]:
-$$b_{c}=\begin{cases} \lfloor\overline{n}_{c}-n_{c}+\frac{B}{\vert{}C\vert{}}+\epsilon_{c}\rfloor, & \text{if } c \in \hat{C} \\ 0, & \text{otherwise} \end{cases}$$
-This minimizes the divergence between the empirical batch distribution and the population distribution, actively neutralizing progressive learning bias[cite: 5].🗃️ Active Learning Pool ManagementTo prevent data leakage and guarantee scientific validity, the test set never participates in the query process. The framework strictly manages state changes by transferring indices from the Unlabeled Pool to the Labeled Pool after each oracle query, ensuring no duplications occur.  Code snippet
-```mermaid
-graph LR
-    classDef pool fill:#e6fffa,stroke:#319795,stroke-width:2px,color:#000;
-    classDef logic fill:#fffaf0,stroke:#dd6b20,stroke-width:2px,color:#000;
-
-    Init[(Full Train Dataset)]:::pool --> Split{Initial Split}:::logic
-    Split --> L[Labeled Indices<br/>e.g., 5,000]:::pool
-    Split --> U[Unlabeled Indices<br/>e.g., 45,000]:::pool
-    
-    U --> QS[Query Strategy<br/>e.g., Select 2,500]:::logic
-    QS -->|Array Concatenation| L
-    QS -->|Set Difference| U
-```
-⚙️ Software Architecture & Directory StructureThe framework is packaged as a professional, installable Python module (ssal).Plaintextssal-research-framework/
-├── configs/                  # Hydra hierarchical configurations
-│   ├── active_learning/      # Random, Entropy, UMF, etc.
-│   ├── dataset/              # CIFAR-10, STL-10, etc.
-│   ├── experiment/           # Master AL protocol templates
-│   └── model/                # ResNet-18 definitions
-├── src/ssal/                 # Core framework package
-│   ├── active_learning/      # Pool management and AL orchestrator
-│   ├── data/                 # BaseDataModule and Dataset specific loaders
-│   ├── evaluation/           # Metrics calculation
-│   ├── experiments/          # W&B trackers
-│   ├── models/               # Classifier heads and SSL backbones
-│   ├── training/             # Modular supervised and SSL trainers
-│   └── utils/                # Reproducibility (seeds) and device management
-├── tests/                    # Pytest suite (Unit & Integration)
-├── notebooks/                # Exploratory diagnostics (e.g., 2D synthetic AL)
-└── pyproject.toml            # Build system and dependency definitions
-💻 Installation & Usage1. Environment SetupThe framework mandates Python 3.11 for strict reproducibility in PyTorch environments.  Bashpython3.11 -m venv .venv
+```bash
+python3.11 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip setuptools wheel
-2. Install the PackageInstall the framework in editable mode with development dependencies:Bashpip install -e ".[dev]"
-(To include Weights & Biases for experiment tracking, use pip install -e ".[dev,tracking]").  3. Running an ExperimentThe framework utilizes Hydra for zero-code configuration overrides. To execute a baseline Active Learning loop:  Bashpython -m ssal.main \
-    experiment=l0_cifar10 \
-    active_learning=entropy \
-    model=resnet18 \
-    seed=42
-🛡️ Coding Standards & ReproducibilityDeterministic Seeding: Universal random seeds applied across NumPy, Python, and PyTorch (CPU, CUDA, and Apple MPS).  Linting: Codebase is strictly formatted and checked using ruff.  Testing: High-coverage unit and integration testing via pytest.  🚀 Current Roadmap Status[x] Phase 1: Research & AL Fundamentals Audit.  [x] Phase 2: Project Skeleton, Config System, and GitHub setup.  [x] Phase 3: Supervised Baseline (CIFAR-10 DataLoader, ResNet-18, Supervised Trainer).  [x] Phase 4: Active Learning Pool State Manager.  [ ] Phase 5: Implement Baseline AL Query Strategies (Random, Least Confidence, Entropy, CoreSet, BADGE).  [ ] Phase 6: Integrate SSL Paradigms (Rotation, SimCLR, DeepCluster, MAE).  [ ] Phase 7: UMF + CReGS Algorithm Implementation.  [ ] Phase 8: 4-Level Ablation Execution & Output Logging[cite: 2].
+python -m pip install --upgrade pip
+python -m pip install -e '.[dev]'
+```
+
+The default CIFAR-10 root is `${HOME}/datasets/CIFAR10`. Set another location
+with a Hydra override, for example `dataset.root=/path/to/CIFAR10`. The runner
+allows torchvision to download CIFAR-10 when it is not already present, so
+prepare the dataset before launching experiments on a network-restricted
+server.
+
+## Run the baseline
+
+The default configuration uses Random Sampling:
+
+```bash
+python -m ssal.main
+```
+
+Each strategy can be selected through Hydra. For the screening budget (500
+initial labels, 100 queried samples, three rounds, 50 epochs per round, seed
+42), run Random with:
+
+```bash
+python -m ssal.main experiment=screening_cifar10
+```
+
+Strategy-group overrides replace that strategy group's values. The screening
+profile is therefore paired with explicit budget overrides for the other
+strategies:
+
+```bash
+python -m ssal.main experiment=screening_cifar10 active_learning=least_confidence active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=entropy active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=margin active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=kmeans active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=density active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=core_set active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=badge active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+python -m ssal.main experiment=screening_cifar10 active_learning=hybrid active_learning.initial_labeled_size=500 active_learning.query_size=100 active_learning.num_rounds=3 active_learning.seed=42
+```
+
+The screening profile uses the existing CIFAR-10 transforms, ResNet-18 trained
+from scratch, Adam optimizer, and configured training batch size. Hybrid's
+default entropy weight is `0.5` and can be changed with
+`active_learning.entropy_weight=...`.
+
+## Results
+
+Runs are written beneath `experiments/<dataset>/<experiment>/<strategy>/seed_<seed>/`.
+The run directory contains the resolved configuration, environment metadata,
+round metrics (`metrics.csv` and `history.json`), and `queries.json` with the
+original dataset indices selected at each query plus before/after pool counts.
+Metrics include train loss/accuracy, test loss/accuracy, test macro-F1 and
+balanced accuracy, round runtime, and acquisition-query runtime.
+
+## Strategy notes
+
+- Entropy selects highest predictive entropy; Margin selects the smallest
+  difference between the two largest class probabilities.
+- K-means selects samples nearest cluster centroids. Density uses inverse mean
+  distance to nearby unlabeled embeddings. Core-Set uses greedy k-center
+  coverage relative to labeled embeddings.
+- BADGE uses predicted-class gradient embeddings with seeded k-means++-style
+  selection. Hybrid combines min-max normalized entropy and distance from the
+  labeled feature set.
+- These are operational screening definitions. K-means, Density, and Hybrid
+  are not claims of exact published implementations.
+- K-means, Core-Set, BADGE, and Hybrid can take considerably longer and use
+  more memory than score-only methods. Feature vectors for the pool are held in
+  CPU memory; Core-Set uses chunked distances, while BADGE computes its
+  gradient distances without storing the full gradient-embedding matrix.
+
+The active-learning pipeline ignores labels returned for unlabeled pool items
+when computing acquisition scores. Selected values remain original dataset
+indices.
+
+## Tests and lint
+
+The tests use synthetic tensors and mocked CIFAR-10 constructors; they do not
+need a CIFAR-10 download.
+
+```bash
+python -m pytest -q
+ruff check src tests
+ruff format --check src tests
+```
+
+## Project layout
+
+```text
+configs/                 Hydra dataset, model, experiment, and strategy configs
+docs/                    Research roadmap and screening notes
+src/ssal/active_learning  Pool, experiment loop, and acquisition strategies
+src/ssal/data             CIFAR-10 data module and transforms
+src/ssal/models           ResNet-18 classifier and optional rotation head
+src/ssal/training         Supervised trainer and deterministic rotation helper
+tests/unit                CPU-oriented unit tests
+```
+
+## Research reference
+
+The project is motivated by Wu et al., “Self-supervised class-balanced active
+learning with uncertainty-mastery fusion,” *Knowledge-Based Systems* 300
+(2024), article 112192, [doi:10.1016/j.knosys.2024.112192](https://doi.org/10.1016/j.knosys.2024.112192).
+The full SSAL method's rotation training, Uncertainty-Mastery Fusion, and
+Class-Rebalanced Group Sampling remain future work in this repository.
